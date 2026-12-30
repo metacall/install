@@ -278,8 +278,9 @@ jobs:
               exit 2
           }
           Write-Output "Uninstall verification passed."
-  windows-ps51-npm-strict:
-    name: Install MetaCall (PowerShell 5.1 StrictMode)
+
+  windows-with-ps51-strict:
+    name: Install MetaCall with PowerShell 5.1 StrictMode
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
