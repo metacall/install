@@ -335,7 +335,7 @@ function Install-Additional-Packages {
 	Print-Info "Installing '$Component' additional package."
 
 	$NodePath = Join-Path -Path $InstallRoot -ChildPath "metacall\runtimes\nodejs\node.exe"
-	Invoke-Expression "npm.cmd install --global --prefix=`"$ComponentDir`" @metacall/$Component"
+	Invoke-Expression "npm install --global --prefix=`"$ComponentDir`" @metacall/$Component"
 	Set-NodePath -NodePath $NodePath -FilePath "$ComponentDir\metacall-$Component.cmd"
 
 	Print-Success "Package '$Component' has been installed."
