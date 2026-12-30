@@ -278,3 +278,43 @@ jobs:
               exit 2
           }
           Write-Output "Uninstall verification passed."
+
+  windows-with-ps51-strict:
+    name: Install MetaCall with PowerShell 5.1 StrictMode
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 22.18.0
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+
+      - name: Install npm 10.9.3
+        shell: powershell
+        run: npm.cmd install -g npm@10.9.3
+
+      - name: Verify PowerShell, Node, and npm versions
+        shell: powershell
+        run: |
+          Write-Host "PS Version: $($PSVersionTable.PSVersion)"
+          Write-Host "Node: $(node -v)"
+          Write-Host "npm: $(npm.cmd -v)"
+          Get-Command npm -All | Format-Table Name, CommandType, Source -AutoSize
+
+      - name: Run install.ps1 in Windows PowerShell 5.1 (StrictMode)
+        shell: powershell
+        env:
+          METACALL_INSTALL_DEBUG: 1
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+          .\install.ps1
+
+      - name: Deploy & FaaS Test
+        shell: cmd
+        run: |
+          metacall deploy --version | findstr /R "^v.*\..*\..*"
+          IF %ERRORLEVEL% NEQ 0 exit /B 1
+          metacall faas --version | findstr /R "^v.*\..*\..*"
+          IF %ERRORLEVEL% NEQ 0 exit /B 1
