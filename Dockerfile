@@ -29,8 +29,8 @@ LABEL copyright.name="Vicente Eduardo Ferrer Garcia" \
 	vendor="MetaCall Inc." \
 	version="0.1"
 
-# Proxy certificates
-FROM metacall/install_nginx AS certificates_local
+# The proxy runs on the build host. Only its certificates are copied.
+FROM --platform=$BUILDPLATFORM metacall/install_nginx AS certificates_local
 
 # Remote certificates
 FROM debian:bookworm-slim AS certificates_remote
@@ -67,9 +67,10 @@ USER user
 
 # Test install debian with root and wget from path
 FROM debian_root AS test_debian_root_wget_from_path
+ARG TARGETARCH
 
-RUN wget https://github.com/metacall/distributable-linux/releases/download/v0.7.0/metacall-tarball-linux-amd64.tar.gz \
-	&& wget -O - https://raw.githubusercontent.com/metacall/install/master/install.sh | bash -s -- --from-path /metacall-tarball-linux-amd64.tar.gz \
+RUN wget https://github.com/metacall/distributable-linux/releases/latest/download/metacall-tarball-linux-${TARGETARCH}.tar.gz \
+	&& wget -O - https://raw.githubusercontent.com/metacall/install/master/install.sh | bash -s -- --from-path /metacall-tarball-linux-${TARGETARCH}.tar.gz \
 	&& metacall /test/script.js | grep '123456' \
 	&& metacall deploy --version | grep -e '^v.*\..*\..*' \
 	&& metacall faas --version | grep -e '^v.*\..*\..*' \
@@ -293,8 +294,9 @@ COPY --from=certificates /etc/ssl/certs/ /etc/ssl/certs/
 COPY test/ /test/
 
 # Install dependencies and set up a sudo user without password
+# musl-utils provides getconf LONG_BIT for 32-bit userspace on a 64-bit kernel.
 RUN apk update \
-	&& apk add --no-cache sudo curl wget ca-certificates \
+	&& apk add --no-cache sudo curl wget ca-certificates musl-utils \
 	&& rm -rf /var/cache/apk/* \
 	&& printf "\nca_directory=/etc/ssl/certs" | tee -a /etc/wgetrc \
 	&& update-ca-certificates \
