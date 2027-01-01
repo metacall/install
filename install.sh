@@ -45,40 +45,6 @@ PLATFORM_ARCH=""
 PLATFORM_PREFIX=""
 PLATFORM_BIN=""
 
-# Check for command line arguments
-while [ $# -ne 0 ]
-do
-	if [ "$1" = '--docker-install' ]; then
-		OPT_DOCKER_INSTALL=1
-	fi
-	if [ "$1" = '--no-check-certificate' ]; then
-		OPT_NO_CHECK_CERTIFICATE=1
-	fi
-	if [ "$1" = '--no-docker-fallback' ]; then
-		OPT_NO_DOCKER_FALLBACK=1
-	fi
-	if [ "$1" = '--update' ]; then
-		OPT_UPDATE=1
-	fi
-	if [ "$1" = '--uninstall' ]; then
-		OPT_UNINSTALL=1
-	fi
-	if [ "$1" = '--from-path' ]; then
-		OPT_FROM_PATH=1
-		shift
-		OPT_FROM_PATH_TARGET="$1"
-	fi
-	if [ "$1" = '--version' ]; then
-		shift
-		OPT_VERSION="tag/v$1"
-	fi
-	if [ "$1" = '--debug' ]; then
-		OPT_DEBUG="-dbg"
-	fi
-	# Get the next argument
-	shift
-done
-
 # Check if program exists
 program() {
 	command -v $1 >/dev/null 2>&1
@@ -158,6 +124,51 @@ ask() {
 	done
 }
 
+while [ $# -ne 0 ]
+do
+	case "$1" in
+		--docker-install)
+			OPT_DOCKER_INSTALL=1
+			;;
+		--no-check-certificate)
+			OPT_NO_CHECK_CERTIFICATE=1
+			;;
+		--no-docker-fallback)
+			OPT_NO_DOCKER_FALLBACK=1
+			;;
+		--update)
+			OPT_UPDATE=1
+			;;
+		--uninstall)
+			OPT_UNINSTALL=1
+			;;
+		--from-path)
+			if [ $# -lt 2 ] || [ -z "${2:-}" ]; then
+				err "Option '--from-path' requires a path argument. Aborting installation."
+				exit 1
+			fi
+			OPT_FROM_PATH=1
+			OPT_FROM_PATH_TARGET="$2"
+			shift
+			;;
+		--version)
+			if [ $# -lt 2 ] || [ -z "${2:-}" ]; then
+				err "Option '--version' requires a version argument. Aborting installation."
+				exit 1
+			fi
+			OPT_VERSION="tag/v$2"
+			shift
+			;;
+		--debug)
+			OPT_DEBUG="-dbg"
+			;;
+		*)
+			warning "Unknown option '$1', ignoring."
+			;;
+	esac
+	shift
+done
+
 # Check if a list of programs exist or aborts
 programs_required() {
 	for prog in "$@"; do
@@ -191,11 +202,12 @@ find_shebang() {
 	# Detect where is the 'env' found in order to set properly the shebang
 	local env_program=$(programs_required_one env)
 
-	if [ -z "${env_program:-}" ]; then
-		CMD_SHEBANG="${env_program} ${sh_program}"
+	if [ -n "${env_program:-}" ]; then
+		# Set up shebang command using env
+		CMD_SHEBANG="$(command -v "${env_program}") ${sh_program}"
 	else
-		# Set up shebang command by default
-		CMD_SHEBANG="/usr/bin/env ${sh_program}"
+		# Fallback to direct shell path when env is unavailable
+		CMD_SHEBANG="$(command -v "${sh_program}")"
 	fi
 }
 
