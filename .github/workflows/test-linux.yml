@@ -26,21 +26,24 @@ jobs:
 
   install-local:
     name: Install MetaCall via Default Installation (local, ${{ matrix.arch }})
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     if: always()
     needs: trigger-cli-build
     strategy: &install-strategy
       fail-fast: false
       matrix:
         # Match the release and debug tarballs published by distributable-linux.
-        arch: ["amd64", "386", "arm64"]
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          # Run 32-bit x86 natively and avoid Docker 29.4.2's socketcall regression on Ubuntu 26.04.
+          - arch: "386"
+            runner: ubuntu-24.04
+          # Uninstalling under QEMU exceeds the six-hour job limit.
+          - arch: arm64
+            runner: ubuntu-24.04-arm
     steps: &install-steps
       - uses: actions/checkout@v4
-      - name: Set up QEMU
-        if: matrix.arch != 'amd64'
-        uses: docker/setup-qemu-action@v3
-        with:
-          platforms: all
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
         with:
@@ -51,7 +54,7 @@ jobs:
 
   install-remote:
     name: Install MetaCall via Default Installation (remote, ${{ matrix.arch }})
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
     needs: trigger-cli-build
     strategy: *install-strategy
