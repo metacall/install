@@ -22,6 +22,19 @@ set -exuo pipefail
 # Run with Buildkit
 export DOCKER_BUILDKIT=1
 
+# Optional Docker platform for the install tests
+if [ "$#" -gt 1 ]; then
+	echo "Usage: $0 [docker-platform]" >&2
+	exit 1
+fi
+DOCKER_PLATFORM="${1:-}"
+DOCKER_BUILD_PLATFORM=()
+DOCKER_RUN_PLATFORM_ENV=()
+if [ -n "$DOCKER_PLATFORM" ]; then
+	DOCKER_BUILD_PLATFORM=(--platform "$DOCKER_PLATFORM")
+	DOCKER_RUN_PLATFORM_ENV=(-e "DOCKER_DEFAULT_PLATFORM=$DOCKER_PLATFORM")
+fi
+
 # Get current root folder
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &> /dev/null && pwd)
 
@@ -60,7 +73,13 @@ set +e
 
 # Run tests
 for test in ${TEST_LIST}; do
+	if [[ "$DOCKER_PLATFORM" == "linux/386" && "$test" == test_fedora_* ]]; then
+		echo "Skipping ${test}: fedora:latest does not support linux/386."
+		continue
+	fi
+
 	docker build \
+		"${DOCKER_BUILD_PLATFORM[@]}" \
 		--no-cache \
 		--progress=plain \
 		--target ${test} \
@@ -84,8 +103,15 @@ done
 # Clear the proxy
 docker stop metacall_install_nginx
 
-# Clean
-docker system prune -f --all
+# Clean up the proxy image only in CI
+if [[ "${CI:-}" == "true" ]]; then
+	docker system prune -f --all
+fi
+
+if [[ -n "$DOCKER_PLATFORM" && "$DOCKER_PLATFORM" != "linux/amd64" ]]; then
+	echo "Skipping Docker install and fallback tests: metacall/cli:latest only supports linux/amd64."
+	exit 0
+fi
 
 # Test Docker Install
 DOCKER_HOST_PATH="${SCRIPT_DIR}/test"
@@ -102,6 +128,7 @@ fi
 
 # Run Docker install with --docker-install parameter
 docker run --rm \
+	"${DOCKER_RUN_PLATFORM_ENV[@]}" \
 	-v /var/run/docker.sock:/var/run/docker.sock \
 	-v ${DOCKER_HOST_PATH}:/metacall/source \
 	${DOCKER_ADDITIONAL_VOLUME} \
@@ -121,6 +148,7 @@ fi
 
 # Run Docker install with fallback (remove wget during the install phase in order to trigger the fallback)
 docker run --rm \
+	"${DOCKER_RUN_PLATFORM_ENV[@]}" \
 	-v /var/run/docker.sock:/var/run/docker.sock \
 	-v ${DOCKER_HOST_PATH}:/metacall/source \
 	${DOCKER_ADDITIONAL_VOLUME} \

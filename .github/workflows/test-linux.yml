@@ -25,22 +25,39 @@ jobs:
           ref: master
 
   install-local:
-    name: Install MetaCall via Default Installation (local)
-    runs-on: ubuntu-latest
+    name: Install MetaCall via Default Installation (local, ${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
     if: always()
     needs: trigger-cli-build
-    steps:
+    strategy: &install-strategy
+      fail-fast: false
+      matrix:
+        # Match the release and debug tarballs published by distributable-linux.
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          # Run 32-bit x86 natively and avoid Docker 29.4.2's socketcall regression on Ubuntu 26.04.
+          - arch: "386"
+            runner: ubuntu-24.04
+          # Uninstalling under QEMU exceeds the six-hour job limit.
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps: &install-steps
       - uses: actions/checkout@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+        with:
+          # The tests run and copy certificates from a locally built proxy image.
+          driver: docker
       - name: Tests
-        run: ./test.sh
+        run: ./test.sh linux/${{ matrix.arch }}
 
   install-remote:
-    name: Install MetaCall via Default Installation (remote)
-    runs-on: ubuntu-latest
+    name: Install MetaCall via Default Installation (remote, ${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
     needs: trigger-cli-build
-    steps:
-      - uses: actions/checkout@v4
-      - run: echo "METACALL_INSTALL_CERTS=certificates_remote" >> $GITHUB_ENV
-      - name: Tests
-        run: ./test.sh
+    strategy: *install-strategy
+    env:
+      METACALL_INSTALL_CERTS: certificates_remote
+    steps: *install-steps
